@@ -35,3 +35,7 @@ The **Helmert** transformation is a "rigid" transformation. It allows for:
 **Thin Plate Spline** is a "rubber sheeting" method. It creates a mathematical surface that passes exactly through the control points and minimizes the "bending energy" between them.
 
 *Why it worked:* TPS allows for local deformation. It effectively "warps" the digital paper, stretching the distance between Altdorf and Nuln slightly differently than the distance between Marienburg and Altdorf to make them fit the grid exactly. This resulted in a map that feels truer to the "look and feel" of WFRP 1st Edition while still conforming to our 2x Earth Scale projection.
+
+### Clipping the map
+The georeferenced map cntains plenty of area that we do not need for the project. For the sake of reducing the load as we start building higher res rasters, we need to clip it. The extent in the custom Lambert is:
+- W: -635000; N: 4020000, E: 1415000; S: 2700000
