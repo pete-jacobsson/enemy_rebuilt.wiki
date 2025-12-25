@@ -174,4 +174,5 @@ This gives us the following expression for the QGIS raster calculator:
 (( "wfrp_empire_topo_nodatad@1" <= 100 AND "wfrp_empire_topo_nodatad@1" > 50 ) * 1200) + 
 (( "wfrp_empire_topo_nodatad@1" <= 50 ) * 2400)`
 
-
+## Phase 2 actions:
+* Destepping: smoothing window size = 64. 
