@@ -77,11 +77,12 @@ We load the master control datasets that define the "Director's Cut" of the geog
 **Goal:** Address the "Blocky DEM" artifacts and enforce the distinct base elevations for OE3 vs. Lowlands (Refinements 1 & 2).
 
 * **Step A: De-Stepping:** The Canonical DEM is quantified into 5 levels. We apply a wide-radius Gaussian Blur to the base elevation to turn these "steps" into continuous slopes, creating a smooth canvas for detailing.
-* **Step B: The OE3 Uplift (The Forebulge):**
+* **Step B: The Uplifts:**
 * *Logic:* The canonical DEM currently sets the base elevation for both Marienburg (Zone 5) and Wissenland (Zone 3) to 0m. To enforce the physical reality of the "Southern Forebulge," we must mechanically separate them.
 * *Action:* We target **Zone 3** pixels that are currently at 0m base elevation. We apply a procedural **Uplift of +200m**.
     * *Effect:* This raises the Reikland/Stirland tableland above the northern sedimentation basins.
     * *Hydrology:* This creates the necessary gravitational potential energy. The Reik is no longer flowing across a flat plane; it is now flowing *off* a plateau, forcing it to incise the "Reik Canyon" and "Altdorf Gap" as it exits the raised Zone 3 and drops into the Zone 5/4 lowlands.
+* *Action:* We target also target Zone 4 with 100m elevation rise and zone 2 with 200m elevation increase.
 * **Step C: The Subsidence Ramp:**
     * *Logic:* In **Zone 4**, we forcibly blend the terrain downwards into a trench shape where the Southern Plate dives under the Northern Anvil, ensuring the Talabec has a valid tectonic container.
 
