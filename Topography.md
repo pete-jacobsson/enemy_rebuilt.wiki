@@ -47,7 +47,7 @@ Plates don't "vanish," they Fuse (suture) and then Reorganize.
 Most of these things would have happened way before the Slann showed up, not to mention any first vestiges of Chaos. The end of the Ice Age would be around 9000 BP due to the Slann mucking around with the orbit and suchlike. All the orogeny would have had to happen hundreds of thousands to hundreds of millions of years before this point: the south of the Empire was already a relatively high-lying (200m) fertile plateau long before the Slann.
 
 
-## Implementation plan
+## Implementation plan *Gemini Generated*
 
 **Version:** 2.0 (Refined)
 **Philosophy:** Hybrid Synthesis.
@@ -65,7 +65,9 @@ We load the master control datasets that define the "Director's Cut" of the geog
     * *Zone 4:* Suture/Subsidence Zones (Talabec Graben).
     * *Zone 5:* Sedimentary Basins (Kislev / Wasteland / Paleo-lakes).
 * **Input 2: The Canonical DEM:** The coarse, low-resolution heightmap (0, 300, 600, 1200, 2400m steps).
-* **Input 3:** River Vectors (Major Arteries).
+* **Input 3:** River Vectors.
+* **Input 4:** Lakes polygon.
+* **Input 5:** Sea Polygon.
 
 ---
 
