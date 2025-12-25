@@ -73,9 +73,11 @@ We load the master control datasets that define the "Director's Cut" of the geog
 **Goal:** Address the "Blocky DEM" artifacts and enforce the distinct base elevations for OE3 vs. Lowlands (Refinements 1 & 2).
 
 * **Step A: De-Stepping:** The Canonical DEM is quantified into 5 levels. We apply a wide-radius Gaussian Blur to the base elevation to turn these "steps" into continuous slopes, creating a smooth canvas for detailing.
-* **Step B: The OE3 Uplift (Refinement 1):**
-    * *Logic:* The DEM treats Marienburg and Wissenland as equal (200m). We physically enforce the narrative difference.
-    * *Action:* In **Zone 3**, we add a procedural base uplift (e.g., +150m) to represent the "Forebulge" effect. This ensures the Southern Breadbasket is physically higher than the Northern Basins, creating the potential energy for river flow.
+* **Step B: The OE3 Uplift (The Forebulge):**
+* *Logic:* The canonical DEM currently sets the base elevation for both Marienburg (Zone 5) and Wissenland (Zone 3) to 0m. To enforce the physical reality of the "Southern Forebulge," we must mechanically separate them.
+* *Action:* We target **Zone 3** pixels that are currently at 0m base elevation. We apply a procedural **Uplift of +200m**.
+    * *Effect:* This raises the Reikland/Stirland tableland above the northern sedimentation basins.
+    * *Hydrology:* This creates the necessary gravitational potential energy. The Reik is no longer flowing across a flat plane; it is now flowing *off* a plateau, forcing it to incise the "Reik Canyon" and "Altdorf Gap" as it exits the raised Zone 3 and drops into the Zone 5/4 lowlands.
 * **Step C: The Subsidence Ramp:**
     * *Logic:* In **Zone 4**, we forcibly blend the terrain downwards into a trench shape where the Southern Plate dives under the Northern Anvil, ensuring the Talabec has a valid tectonic container.
 
@@ -132,15 +134,19 @@ We load the master control datasets that define the "Director's Cut" of the geog
 
 ---
 
-### Explicit Edge Handling Strategy (Refinement 3)
-How we ensure seamless transitions between disparate geological zones:
+### Explicit Edge Handling Strategy (Revised)
+How we ensure realistic, multi-fractal transitions between disparate geological zones:
 
-1.  **Mask Blurring:** The raw 1-5 integer GCM is never used directly for height calculation. It is split into boolean layers (e.g., `is_zone_1`) which are then blurred (Gaussian Filter, Sigma ~50-100px).
-2.  **Weighted Blending:** Terrain is calculated as a weighted sum:
-    `Final_Height = (Zone1_Height * Zone1_Weight) + (Zone2_Height * Zone2_Weight) + ...`
-3.  **Transition Logic:**
-    * *Hard Rocks (Zone 1/2):* Transition is sharper (lower blur sigma) to represent faults.
-    * *Soft Rocks (Zone 3/5):* Transition is wider (higher blur sigma) to represent erosion and soil cover.
+1.  **Fractal Suture Roughening (The "Coastline" Effect):**
+    * *Critique:* Simple blurring creates unnatural, uniform "ramps" between geological zones. Real geological boundaries (unconformities/faults) are jagged and complex.
+    * *Action:* Before using the GCM for any height calculations, we apply **Domain Warping** to the mask boundaries.
+    * *Algorithm:* We generate a high-frequency "Warp Noise" field. We use this to displace the coordinates used to read the GCM.
+    * *Result:* The smooth curves drawn in QGIS become jagged, multi-fractal edges. The different geological zones will "interlock" and dither into each other, mimicking the complexity of a real coastline or fault scarp.
+
+2.  **Differential Blending:**
+    * After the fractal roughening, we split the map into boolean weights (0.0 to 1.0) and apply a strictly controlled blur:
+    * *Hard Boundaries (Zone 1 vs 2):* Minimal blur. Preserves the sharp, fractal "Fault Line" created in step 1.
+    * *Soft Boundaries (Zone 3 vs 5):* Moderate blur *applied on top* of the fractal edge. This turns the jagged edge into a series of dissected bluffs and spurs (the "foothills" effect) rather than a simple smooth ramp.
 
 
 
