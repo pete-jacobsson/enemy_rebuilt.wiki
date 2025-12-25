@@ -1,5 +1,7 @@
 # Topography
 
+**IMPORTANT:** For much of the topography we work with int16 rasters with a scale factor of 2. So 100m is 200 altitude units!
+
 ## Stop & think and get the story right
 Now it was time to take a step back and think what we wanted to have achieved in the worldbuilding department for the purposes of the campaign:
 * We need to keep the big moubntains on the edges
