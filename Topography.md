@@ -255,3 +255,52 @@ This zone requires a unique composite approach because it represents a transitio
         Shape: Very subtle linear dunes or levees running parallel to the river flow (using the Warp Field).
 
         The Skin: Micro-Noise. Tiny, grainy noise (sand/silt texture) just to break up the perfect flatness of the digital polygon.
+
+### Phase 4 workflow
+Workflow A: The "Just-In-Time" Integrated Engine (Recommended)
+
+Concept: This approach upgrades your existing CoordinateEngine (in terrain_engine.py) to ingest the Phase 3 artifacts (Warp/Masks) as "read-only" layers. Instead of calculating warping on the fly, it reads the warp_x/y TIFFs in chunks. It then generates the fractal noise mathematically for that specific chunk using PyFastNoiseSIMD on the warped coordinates, blending different noise types into the accumulation buffer before writing to disk.
+
+The Pipeline:
+
+    Chunk Iterator: The engine processes the map in horizontal strips (e.g., 1024 rows).
+
+    Input Loading: For the current strip, load:
+
+        phase3_b_carved.tif (Base Elevation).
+
+        phase3_warp_x.tif & phase3_warp_y.tif.
+
+        mask_geology.tif.
+
+        phase3_warp_influence.tif.
+
+    Coordinate Disturbance: Create local x_coords and y_coords arrays for the strip and add the loaded warp offsets.
+
+    Multi-Noise Generation:
+
+        Initialize PyFastNoiseSIMD.
+
+        Pass 1 (Alpine): Config generator for Zone 1 (High amp/Ridged). Generate noise on warped coords. Add to buffer where mask_geology == 1.
+
+        Pass 2 (Shield): Config for Zone 2. Generate. Add where mask_geology == 2.
+
+        (Repeat for required zones).
+
+    Suppression & Merge: Multiply the accumulated noise buffer by (1.0 - Influence) and add it to the Base Elevation.
+
+    Write: Save the strip to the output file.
+
+    Pros:
+
+        Highest Fidelity: Noise is calculated on the exact distorted coordinate, ensuring perfect "flow" without pixel resampling artifacts.
+
+        Memory Efficient: Only one strip exists in RAM at a time.
+
+        Extensible: Easy to add new geological zones by just adding a "Pass" in the loop.
+
+    Cons:
+
+        CPU Heavy: Calculating 3-4 layers of SIMD noise for every pixel is computationally expensive.
+
+        Complexity: Requires careful alignment of arrays (Geology masks, Warp arrays, and SIMD padding) inside the chunk loop.
