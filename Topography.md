@@ -179,3 +179,79 @@ This gives us the following expression for the QGIS raster calculator:
 
 ## Phase 2 actions:
 * Destepping: smoothing window size = 64. 
+
+
+
+## Phase 4 Action plan:
+The "Bedrock & Skin" Implementation Plan
+
+We differentiate the zones simultaneously during Phase 4. For every pixel, we determine the Zone ID, and that ID dictates both the Bedrock algorithm and the Skin algorithm used. We do not generate a "generic" world and then modify it; we generate distinct geological materials side-by-side.
+Zone 1: The Alpine Peaks (OE1)
+
+    The Bedrock (Structure): Distance2Sub (Cellular).
+
+        Role: Creates the violent "Dragon’s Back" ridge lines and V-shaped valleys of young, folded mountains.
+
+        Shape: Sharp, linear, interconnected spines.
+
+    The Skin (Texture): Ridged Multifractal.
+
+        Role: Simulates shattered rock and exposed strata.
+
+        Modulation: Altitude-Biased.
+
+            Peaks (>1500m): High Amplitude. The noise is added essentially "raw" to create jagged crags.
+
+            Valleys (<1500m): The noise is heavily dampened or inverted. instead of adding spikes, we add "bulge" to simulate scree slopes piling up at the bottom of cliffs.
+
+Zone 2: The Ancient Shield (OE2)
+
+    The Bedrock (Structure): Distance (Inverted Cellular) + Heavy Domain Warp.
+
+        Role: Creates the "Monadnock" look—isolated, rounded domes of hard granite that have resisted erosion.
+
+        Shape: Disconnected, knobbly lumps rather than linear ridges.
+
+    The Skin (Texture): Billow or Turbulence.
+
+        Role: Simulates the "scoured" look of glaciated terrain.
+
+        Modulation: Slope-Biased.
+
+            Steep Faces: Rough texture (exposed granite faces).
+
+            Tops & Bottoms: Smoothed texture. The tops have been sanded round by ice; the bottoms are filled with peat bogs and glacial till (the "detritus" you requested).
+
+Zone 3: The Loess Plateau (OE3)
+
+    The Bedrock (Structure): Simplex (Low Frequency).
+
+        Role: Defines the underlying sandstone tableland.
+
+        Shape: Broad, gentle undulations. Long wavelengths (5-10km).
+
+    The Skin (Texture): FBM (Fractional Brownian Motion) - Ultra Low Amplitude.
+
+        Role: Simulates deep soil (Loess).
+
+        Modulation: Uniform.
+
+            Unlike the mountains, we want uniformity. The "Skin" here should effectively be a "blur" filter of noise, smoothing out any sharp edges in the Bedrock to imply that 20 meters of windblown dust covers the hard rock.
+
+Zone 4: The Talabec Graben (The Suture)
+
+This zone requires a unique composite approach because it represents a transition of materials.
+
+    South Face (Subsiding OE2):
+
+        The Bedrock: Same Inverted Cellular as Zone 2, but Clamped. We calculate the granite domes, but we mathematically "sink" them so only the top 20% pokes above the sediment level.
+
+        The Skin: "Mud Masking". We calculate the Zone 2 granite texture, but we linearly fade it out as elevation drops. The valleys become perfectly flat (sediment), while the island tops remain rough (rock).
+
+    North Face (Sediment Trap):
+
+        The Bedrock: Directional Perlin.
+
+        Shape: Very subtle linear dunes or levees running parallel to the river flow (using the Warp Field).
+
+        The Skin: Micro-Noise. Tiny, grainy noise (sand/silt texture) just to break up the perfect flatness of the digital polygon.
