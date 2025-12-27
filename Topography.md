@@ -4,17 +4,58 @@
 Instead of painting terrain features, we simulate the geological history of the Empire layer-by-layer. 
 Final topography is the sum of accumulation, uplift, and erosion events.
 
-## The Timeline
+## Chronostratigraphy
 
 | Age | Geological Event | Simulation / Modelling Process |
 | :--- | :--- | :--- |
-| **500 MA** | **The Primordial Seabed**<br>The Empire is submerged. | **Initialization:**<br>1. Generate flat base map (z=0).<br>2. Apply low-frequency, low-amplitude Perlin noise (Sea floor undulation). |
-| **400 MA** | **OE3: The Ancient Roots**<br>Emergence of East-West hills. These are the oldest features, now mostly eroded or buried. | **Step 1: Orogeny OE3**<br>1. Define E-W Vector Axes (Deep South, Kislev Border).<br>2. Generate branching ridges (fractal L-system).<br>3. Rasterize to heightmap (moderate uplift).<br>4. **Heavy Thermal Erosion:** Degrade these features significantly to represent 100MA of wear. |
-| **300 MA** | **OE2: The Collision (The Shield & The Trench)**<br>Creation of the Middle Mountains and the "Northern Anvil."<br>**Crucial:** The Southern Plate subducts under the North, creating the **Talabec Graben**. | **Step 2: Orogeny OE2**<br>1. Define Vector Axes (Middle Mtns, Barren Hills).<br>2. Execute Ridge Generation (High uplift).<br>3. **Subsidence Routine:** Apply a gradient mask south of the ridge line to depress the terrain (The Talabec Trench).<br>4. **Run Erosion:** Erode OE2 (sharply) and OE3 (further smoothing). |
-| **200 MA** | **OE1: The Great Walls**<br>Rise of the Grey Mountains (West) and Worlds Edge Mountains (East).<br>This encloses the "Southern Basin" between OE1 and OE2. | **Step 3: Orogeny OE1**<br>1. Define N-S Vector Axes.<br>2. Execute Ridge Generation (Max uplift, sharp peaks).<br>3. **The Trap:** Ensure the output creates a closed topographic bowl in the South (Reikland/Stirland/Averland).<br>4. Run Erosion on all layers. |
-| **100 MA** | **The Ice Age & The Meteor**<br>1. Glaciation covers the North.<br>2. **The Black Water Event:** Meteor impact.<br>3. **The Paleo-Lake:** Meltwater fills the Southern Basin. | **Step 4: Accumulation & Impact**<br>1. **Crater Gen:** Apply radial excavation at Black Water coords.<br>2. **Sedimentation:** "Fill" the Southern Basin to a water level (e.g., 300m). Flatten terrain below this level (Lakebed deposition).<br>3. **Glacial Mask:** Define the Ice Sheet extent (North of Talabec). |
-| **0.05 MA** | **The Altdorf Breach**<br>The Southern Lake bursts through the OE2 barrier north of the Reik-Stir confluence. | **Step 5: Hydraulic Catastrophe**<br>1. Identify the lowest point in the OE2 barrier (The Breach).<br>2. **Carve:** Run an aggressive "Stream Power" erosion agent starting from the breach point, cutting the Altdorf Gap.<br>3. **Deposit:** Distribute the eroded material into the Wasteland (The Delta). |
-| **0.01 MA** | **The Great Melt & Loess Distribution**<br>1. Scouring of the North.<br>2. Deposition in Kislev (Westerlies).<br>3. Deposition in South (Katabatic). | **Step 6: Surface Processes**<br>1. **Scouring:** Apply negative height modifier to the North (stripping topsoil).<br>2. **Kislev Loess:** Apply gradient-based deposition (West->East wind vector) filling valleys in Kislev.<br>3. **Southern Loess:** Apply "Snow-Drift" style deposition against the Northern slopes of the Grey/Black Mountains.<br>4. Final Thermal Erosion to smooth the Loess piles. |
+| **500 MA** | **The Primordial Seabed** | **Initialization:** Flat base map (-50m). |
+| **400 MA** | **OE3: The Ancient Roots** | **Orogeny:** Moderate uplift, E-W axis (South/Kislev).<br>**Erosion:** Heavy Thermal decay (Time Compression). |
+| **300 MA** | **OE2: The Collision** | **Orogeny:** High uplift, N-S axis (Middle Mtns).<br>**Subsidence:** Talabec Trench formation. |
+| **200 MA** | **OE1: The Great Walls** | **Orogeny:** Max uplift, N-S axis (Grey/World's Edge Mtns).<br>**Metamorphism:** Hardening of core zones.<br>**Trap:** Enclosure of the Southern Basin. |
+| **100 MA** | **The Black Water Event** | **Impact:** Crater generation (only). No glaciation yet. |
+| **2.5 MA** | **The Great Glaciation** | **Climate:** Ice Sheet advances to Talabec Line.<br>**Accumulation:** Southern Basin fills (Paleo-Lake). |
+| **0.05 MA** | **The Altdorf Breach** | **Hydrology:** Lake drains, cutting the gap and dumping the Wasteland Delta. |
+| **0.01 MA** | **The Great Melt (Holocene)** | **Scouring:** Ice retreat strips the North (Mass Transfer).<br>**Rebound:** Isostatic uplift of the North.<br>**Deposition:** Loess (from Scour) deposited in South/Kislev. |
+
+
+
+## Strategy: The "Coarse-Sim / Fine-Skin" Pipeline
+
+### The Challenge
+Our target output for socio-economic modelling is a high-resolution raster (**100m per pixel**), covering a 2000km x 1300km area.
+* **Target Size:** 20,000 x 13,000 pixels (~260 Megapixels).
+* **Compute Constraint:** A simulation of this magnitude requires storing dozens of Float32 arrays (Elevation, Sediment, Water Flux, Lithology, Hardness, etc.) simultaneously. This would require ~64GB+ of RAM, exceeding the 16GB hardware limit. Furthermore, hydraulic erosion on 260 million pixels would take days per iteration.
+
+### The Solution: 500m Simulation Grid
+We decouple the **Geophysical Simulation** from the **Texturing Phase**.
+
+#### 1. The Simulation Tier (500m)
+* **Resolution:** 500 meters per pixel.
+* **Grid Size:** 4000 x 2600 pixels (~10.4 Megapixels).
+* **Memory Footprint:** ~40MB per array. A full simulation stack fits comfortably in <2GB RAM.
+* **Why 500m?**
+    * **Feature Fidelity:** The smallest necessary feature is a river gorge (e.g., Altdorf Breach). A major gorge is ~1km wide. At 500m, this is represented by 2 pixels, which is the mathematical minimum required for a flow agent to pass through without being blocked by aliasing.
+    * **Iteration Speed:** Enables "Hyper-Erosion" timesteps to run in minutes, allowing for rapid tuning of the geological history.
+
+#### 2. The Upscaling Tier (Bicubic)
+Once the "Bottom-Up" simulation (Epochs 500MA - 0.01MA) is complete, we upscale the result to the target 100m resolution.
+* **Algorithm:** **Bicubic Interpolation** (`cv2.INTER_CUBIC` or equivalent).
+* **Rationale:** Unlike Linear interpolation (which creates sharp "diamond" artifacts at vertices), Bicubic considers the 16 nearest neighbors to calculate a smooth curve. This preserves the continuous slope derivatives necessary for hydro-analysis.
+
+#### 3. The Detailing Tier (100m)
+* **Context:** The upscaled map will be smooth but "waxy" (lacking high-frequency roughness).
+* **Action:** We apply the **Phase 4 "Surface Geology" Noise** (Bedrock + Skin) at this stage.
+    * *Note:* We do **not** simulate hydraulic erosion on the 100m grid. We simulate it on the 500m grid to define the shape, then apply fractal noise on the 100m grid to define the texture.
+
+### Pipeline Summary
+
+| Stage | Action | Resolution | Goal |
+| :--- | :--- | :--- | :--- |
+| **1. Orogeny & Erosion** | Physics Simulation | **500m** | Define Massifs, Valleys, and Flow. |
+| **2. Upscale** | Bicubic Interpolation | **100m** | Smooth expansion to target size. |
+| **3. Texturing** | Phase 4 Noise Layers | **100m** | Add rock texture and soil grain. |
+
+
 
 
 ## Key movements and corresponding Python classes
@@ -68,6 +109,11 @@ Generates mountain ranges not by painting noise, but by simulating the buckling 
     * *Result:* Subsequent erosion will strip the soft foothills, leaving isolated, sharp granite peaks rising from rolling terrain.
 5.  **Lithological Sensitivity:**
     * Check the `LithologyMap`. If a ridge crosses "Soft Rock" (e.g., a pre-existing river fault), reduce uplift amplitude by 50% to create a natural saddle/pass.
+6.  **Hardening Gradient:**
+    * `Core_Zone` (0-5km): Hardness = 1.0 (Granite/Gneiss). *Game: Gold/Gromril.*
+    * `Contact_Zone` (5-15km): Hardness = 0.7 (Metamorphosed Sedimentary / Slate / Marble). *Game: Silver/Lead/Copper.*
+    * `Distal_Zone` (>15km): Hardness = Base_Lithology (Sedimentary). *Game: Coal/Iron/Stone.*
+
 
 ### Inputs
 * `axis_vector`: Geometry of the mountain chain.
@@ -133,33 +179,38 @@ Provides the `lithology_map` artifact used by Orogeny and Erosion engines.
 
 
 ## Class: `HydraulicBreachEvent`
-**Role:** Catastrophic Drainage
+**Role:** Catastrophic Drainage / The "Altdorf Gap"
 **Epoch:** 0.05 MA
 
 ### Concept
-Simulates the specific event where the Southern Paleo-Lake burst through the OE2 barrier. This is not generic erosion; it is a high-energy directed event that carves a specific canyon (The Altdorf Gap) and deposits a specific fan (The Wasteland).
+Simulates the catastrophic emptying of the Southern Paleo-Lake. To avoid the "lightning bolt" look of standard lowest-path algorithms, this engine uses **Inertia-Weighted Crawlers**.
 
-### Algorithm
-1.  **Target Identification:** Locate the `Breach_Coordinate` (North of Reik-Stir confluence).
-2.  **The Saw:**
-    * Spawn a "Stream Power" agent at the breach point with **infinite water volume**.
-    * Walk the agent downstream (following the gradient) until it hits the Sea Level base.
-    * Aggressively lower terrain along this path to a target profile (The Canyon).
-3.  **The Dump (Wasteland Delta):**
-    * Identify the "Exit Point" where the flow hits the -50m base level (Marienburg).
-    * Generate a **Radial Sediment Fan** (Cone shape).
-    * Add height to the map in this fan, building the marshlands up from the sea floor.
+The floodwaters of the breach possessed immense kinetic energy. They didn't turn 90 degrees instantly to follow a minor noise depression; they barreled over obstacles, carving wide, sweeping curves. This approach creates the realistic, high-amplitude meanders of the Reik Gorge.
+
+### Algorithm (Inertia Crawlers)
+1.  **Initialization:** Spawn a swarm of "Flood Agents" at the Breach Point (North of Reik-Stir confluence).
+2.  **The Movement Loop:**
+    * For each step, calculate the local `Gradient_Vector` (Steepest descent).
+    * Retrieve the agent's `Previous_Vector` (Momentum).
+    * **Weighted Decision:** `New_Vector = Normalize((Gradient_Vector * 0.3) + (Previous_Vector * 0.7))`.
+    * *Effect:* The water "wants" to go downhill, but its momentum forces it to take wide turns rather than sharp zags.
+3.  **The Carve (Incision):**
+    * At each step, apply a **Bell-Curve Erosion Brush** to the terrain.
+    * **Centrifugal Force:** Erode the *outer bank* of the curve more aggressively than the inner bank, naturally widening the canyon at bends.
+4.  **The Dump (Wasteland Delta):**
+    * When agents reach the Base Level (-50m/Sea), they switch to **Deposition Mode**.
+    * They fan out (reduce Inertia) and deposit their accumulated sediment payload, building the flat, marshy fan of the Marienburg/Wasteland delta.
 
 ### Inputs
 * `breach_coords`: (x,y).
-* `lake_level`: The height of the water behind the dam (defining potential energy).
+* `inertia_factor`: (0.0 - 1.0). High values = Straighter, stiffer path. Low values = Follows terrain noise.
+* `erosion_width`: Width of the canyon floor.
 
 ### Integration
-Drastically modifies `elevation_map` locally.
+Drastically modifies `elevation_map` locally (Incision in Reikland, Deposition in Wasteland).
 
 
 
-# Wiki: 06_Glacial_Scouring.md
 
 ## Class: `GlacialScour`
 **Role:** The Ice Sheet (OE2 Modification)
@@ -176,6 +227,9 @@ The ice sheet didn't just sit there; it flowed. It acted like huge sandpaper, st
     * `New_Height = Minimum(Current_Height, Glacial_Plane)`.
     * *Effect:* Shears off any peaks that stick up too high, creating the "Plateau/Shield" look, while leaving valleys alone.
 4.  **Ruggedness Dampening:** Apply a local smoothing filter to represent the grinding action, turning jagged OE2 peaks into rounded knolls.
+5.  **The Harvest (Mass Conservation):**
+    * `Total_Sediment_Harvested += Sum(Removed_Volume_Per_Pixel)`.
+    * Store this value in the `Global_Sediment_Budget`.
 
 ### Inputs
 * `ice_limit_mask`.
@@ -185,9 +239,6 @@ The ice sheet didn't just sit there; it flowed. It acted like huge sandpaper, st
 Subtractive modification to `elevation_map`.
 
 
-
-
-# Wiki: 07_Aeolian_Deposition.md
 
 ## Class: `AeolianTransport`
 **Role:** Loess & Soil Distribution
@@ -208,6 +259,10 @@ Simulates wind-blown dust settling to form the fertile soils of Kislev and the E
 3.  **Smoothing:**
     * Add material based on the mask.
     * Run a quick Thermal Erosion pass on the *new material only* to ensure it settles into natural slopes (The "Rolling Hills" look).
+4.  **The Distribution:**
+    * `Deposition_Height_Per_Pixel = (Global_Sediment_Budget * Pixel_Weight) / Pixel_Area`.
+    * Add this height to the `elevation_map`.
+    * Update `sediment_depth_map`.
 
 ### Inputs
 * `wind_vector`: Direction of transport.
@@ -217,9 +272,6 @@ Simulates wind-blown dust settling to form the fertile soils of Kislev and the E
 Additive modification to `elevation_map`.
 
 
-
-
-# Wiki: 08_Subsidence_Isostasy.md
 
 ## Class: `TectonicSubsidence`
 **Role:** The Talabec Graben & Lake Bowls
@@ -248,8 +300,6 @@ Simulates the sinking of crust. Essential for creating the **Talabec Trench** (s
 Vertical modification (subtraction) of `elevation_map`.
 
 
-# Wiki: 09_River_Network_Generation.md (NEW)
-
 ## Class: `RiverNetworkGenerator`
 **Role:** Hydro-Conditioning / The "Fracture Map"
 **Epoch:** Pre-Simulation (Initialization)
@@ -276,8 +326,6 @@ Rivers are not just water; they are structural weaknesses. Before we run any phy
 Does *not* change height. Strictly prepares the `lithology_map` to "bait" the erosion engine.
 
 
-
-# Wiki: 10_Emergent_Lakes.md
 
 ## Class: `EmergentLakeManager`
 **Role:** Water Retention & Hydraulic Resolution
@@ -388,3 +436,174 @@ The simulation calculates physical height and material depth. This class transla
 ### Outputs
 * `porosity_layer`
 * `nutrient_layer`
+
+
+## Class: `IsostaticRebound`
+**Role:** Crustal Relaxation
+**Epoch:** 0.01 MA (Post-Glacial)
+
+### Concept
+When the massive weight of the 2km-thick ice sheet melts, the Earth's crust "bounces back" (uplifts). Since the ice was localized to the North, this rebound creates a **Tilting Effect**, raising the North relative to the South.
+
+### Algorithm
+1.  **Pivot Definition:** Identify the `Hinge_Line` (approx. the Talabec/Ice Limit latitude).
+2.  **Gradient Calculation:**
+    * Create a gradient mask that is 0.0 at the Hinge Line and 1.0 at the Northern Map Edge (Norsca).
+3.  **The Uplift:**
+    * `New_Height = Current_Height + (Gradient_Mask * Rebound_Amplitude)`.
+    * *Rebound_Amplitude* is typically 50-150m.
+4.  **Drainage Consequence:**
+    * This tilt is crucial for the **Taal vs. Urskoy** drainage divide. It forces water in the Middle Mountains to flow South (into the Talabec) or East (into Kislev) rather than pooling in the North.
+
+### Inputs
+* `ice_limit_latitude`
+* `rebound_amplitude` (e.g., 100m)
+
+### Integration
+Additive modification to `elevation_map`.
+
+
+
+## Class: `ActiveSimulationMask`
+**Role:** Optimization & Data Integrity
+**Epoch:** Initialization (Pre-500 MA)
+
+### Concept
+Manages the active computational domain. It ingests a manually authored "Bounds" polygon to distinguish between the Active Simulation, the Boundary Sinks, and the Ignored Void. It also repairs input artifacts (Georeferencing gaps).
+
+### The Zones
+1.  **Active Zone (1):** Inside the manual polygon. Full physics enabled.
+2.  **Sink/Buffer Zone (2):** A generated 10-20px ring around the edge of the Active Zone.
+    * *Hydrology:* Acts as an infinite drain (Water/Sediment deleted).
+    * *Thermodynamics:* Acts as a static buttress (Receives talus, does not erode).
+3.  **Dead Zone (0):** Outside the polygon. Skipped by all loops.
+
+### The Healer (Artifact Repair)
+* **Problem:** Georeferencing often leaves wedge-shaped `NaN` gaps at the edges of rasters (e.g., the Kislev border).
+* **Algorithm:**
+    1.  intersect `Active_Polygon` with `Base_DEM`.
+    2.  Identify pixels that are `NaN` but should be Active.
+    3.  **Inpaint:** Fill these holes using `scipy.ndimage.distance_transform_edt` (Nearest Neighbor search).
+    4.  *Result:* A watertight mesh with no holes to crash the erosion agents.
+
+### Inputs
+* `simulation_bounds_poly` (Vector / QGIS Layer).
+* `base_dem` (The 500 MA canvas).
+
+### Outputs
+* `active_mask` (Bool): For loop control.
+* `sink_mask` (Bool): For boundary conditions.
+* `healed_dem`: The watertight elevation map.
+
+
+
+
+graph TD
+    %% --- STYLING ---
+    classDef input fill:#e1f5fe,stroke:#01579b,stroke-width:2px;
+    classDef process fill:#fff9c4,stroke:#fbc02d,stroke-width:2px;
+    classDef artifact fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px;
+    classDef epoch fill:#f3e5f5,stroke:#7b1fa2,stroke-dasharray: 5 5;
+
+    %% --- INPUTS ---
+    subgraph Inputs [Static Inputs]
+        Vectors_Rivers(Canonical Rivers GPKG):::input
+        Vectors_Sea(Sea Polygon GPKG):::input
+        Vectors_Political(Boundaries GPKG):::input
+        Config_Orogeny(Orogeny Vector Axes):::input
+    end
+
+    %% --- EPOCH 1: INITIALIZATION ---
+    subgraph Epoch1 [Initialization & Masks]
+        direction TB
+        Process_Bounds(ActiveSimulationMask):::process
+        Process_Seabed(PrimordialSeabed):::process
+        Process_RiverGen(RiverNetworkGenerator):::process
+        
+        Map_Base(Base Elevation -50m):::artifact
+        Map_Lithology(Base Lithology Map):::artifact
+        Mask_Active(Active/Void Mask):::artifact
+    end
+
+    Vectors_Political --> Process_Bounds
+    Process_Bounds --> Mask_Active
+    
+    Process_Seabed --> Map_Base
+    
+    Vectors_Rivers --> Process_RiverGen
+    Process_RiverGen -- "Burns Soft Zones" --> Map_Lithology
+    Vectors_Sea -- "Sets Hardness=0.05" --> Map_Lithology
+
+    %% --- EPOCH 2: OROGENY ---
+    subgraph Epoch2 [Orogeny 400MA - 200MA]
+        direction TB
+        Process_OE3(VectorOrogeny: OE3):::process
+        Process_OE2(VectorOrogeny: OE2 & Subsidence):::process
+        Process_OE1(VectorOrogeny: OE1 & Metamorphism):::process
+        Process_Thermal(ThermalEroder):::process
+    end
+
+    Config_Orogeny --> Process_OE3
+    Map_Base --> Process_OE3
+    Process_OE3 --> Process_OE2
+    Process_OE2 --> Process_OE1
+    Process_OE1 -- "Updates Height & Hardness" --> Process_Thermal
+    Process_Thermal --> Map_PreIce(Pre-Ice Topography):::artifact
+
+    %% --- EPOCH 3: GLACIATION ---
+    subgraph Epoch3 [The Ice Age 2.5MA]
+        Process_Glacier(GlacialScour):::process
+        Process_Kettles(EmergentLakeManager: Kettles):::process
+        Budget_Sediment(Global Sediment Budget):::artifact
+    end
+
+    Map_PreIce --> Process_Glacier
+    Process_Glacier -- "Harvests Mass" --> Budget_Sediment
+    Process_Glacier --> Process_Kettles
+
+    %% --- EPOCH 4: CATASTROPHE ---
+    subgraph Epoch4 [The Altdorf Breach 0.05MA]
+        Process_Breach(HydraulicBreachEvent):::process
+        Process_Inertia(Inertia Crawlers):::process
+    end
+
+    Process_Kettles --> Process_Breach
+    Process_Breach --> Process_Inertia
+    Process_Inertia -- "Carves Gap / Dumps Delta" --> Map_PostBreach(Post-Breach Topography):::artifact
+
+    %% --- EPOCH 5: RECENT HISTORY ---
+    subgraph Epoch5 [Holocene 0.01MA]
+        Process_Rebound(IsostaticRebound):::process
+        Process_Aeolian(AeolianTransport):::process
+        Process_Lakes(EmergentLakeManager: Oxbows):::process
+    end
+
+    Map_PostBreach --> Process_Rebound
+    Budget_Sediment --> Process_Aeolian
+    Process_Rebound --> Process_Aeolian
+    Process_Aeolian --> Process_Lakes
+    Process_Lakes --> Map_Final_500m(Final 500m DEM):::artifact
+
+    %% --- POST PROCESSING ---
+    subgraph Post [Resolution & Classifcation]
+        Process_Upscale(Bicubic Upscale 5x):::process
+        Process_Noise(Phase 4 Surface Noise):::process
+        Process_Classify(SurfaceGeologyClassifier):::process
+        
+        Output_100m(Final 100m DEM):::artifact
+        Output_Soil(Soil/Nutrient Map):::artifact
+    end
+
+    Map_Final_500m --> Process_Upscale
+    Process_Upscale --> Process_Noise
+    Process_Noise --> Output_100m
+    
+    Map_Lithology --> Process_Classify
+    Process_Aeolian -- "Sediment Depth" --> Process_Classify
+    Process_Classify --> Output_Soil
+
+    %% --- CONNECTIONS ---
+    Mask_Active -- "Constrains All" --> Epoch2
+    Mask_Active -- "Constrains All" --> Epoch3
+    Mask_Active -- "Constrains All" --> Epoch4
+    Mask_Active -- "Constrains All" --> Epoch5
