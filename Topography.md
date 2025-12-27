@@ -495,6 +495,10 @@ Manages the active computational domain. It ingests a manually authored "Bounds"
 * `sink_mask` (Bool): For boundary conditions.
 * `healed_dem`: The watertight elevation map.
 
+
+
+## Plan overview
+
 ```
 +-----------------------------------------------------------------------+
 |                       SYSTEM ARCHITECTURE                             |
