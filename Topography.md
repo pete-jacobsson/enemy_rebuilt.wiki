@@ -115,6 +115,34 @@ Generates mountain ranges not by painting noise, but by simulating the buckling 
     * `Distal_Zone` (>15km): Hardness = Base_Lithology (Sedimentary). *Game: Coal/Iron/Stone.*
 
 
+## Input: `orogeny_axes.gpkg`
+**Role:** The Tectonic Skeleton
+**Source:** Manual QGIS Authoring
+
+### Concept
+This vector file defines the "bones" of the terrain. The simulation iterates through these features, groups them by `oe_epoch`, and feeding them into the corresponding `VectorOrogeny` process.
+
+### Authoring Guide
+1.  **Geometry:** Draw **LineStrings**.
+    * *Straight Lines:* Best for major ranges (the Warp engine will bend them).
+    * *Gently Curved:* Good for arcs (like the World's Edge Mountains).
+    * *Don't try to draw individual peaks.* Draw the *axis* of the range.
+2.  **Layer Attributes (Schema):**
+    * `oe_epoch` (Int):
+        * **3 (400MA):** Ancient Roots. Will be heavily eroded. Draw these in the South and Kislev to create the "underlying texture."
+        * **2 (300MA):** Middle Mountains / Shield. High uplift but rounded by glaciers later.
+        * **1 (200MA):** Grey / Black / World's Edge. The highest, sharpest peaks.
+    * `amplitude` (Float): Vertical scale. 1.0 = ~3000m uplift.
+    * `width_km` (Float): The lateral influence. A "bell curve" of uplift extends this far from the line.
+
+### Processing Logic
+When `VectorOrogeny` ingests a line:
+1.  **Resampling:** The line is discretized into points (e.g., every 500m).
+2.  **Warping:** The points are displaced by the `Global_Warp_Field` (Rivers) and `Perlin_Warp` (Noise).
+3.  **Rasterization:** The line is "brushed" onto the heightmap using the `width_km` as the brush radius and `amplitude` as the intensity.
+
+
+
 ### Inputs
 * `axis_vector`: Geometry of the mountain chain.
 * `warp_field`: The global coordinate distortion map.
