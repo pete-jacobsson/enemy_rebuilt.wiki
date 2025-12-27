@@ -495,7 +495,7 @@ Manages the active computational domain. It ingests a manually authored "Bounds"
 * `sink_mask` (Bool): For boundary conditions.
 * `healed_dem`: The watertight elevation map.
 
-[
+```
 +-----------------------------------------------------------------------+
 |                       SYSTEM ARCHITECTURE                             |
 |              "Bottom-Up" Geological Simulation Pipeline               |
@@ -589,5 +589,5 @@ Manages the active computational domain. It ingests a manually authored "Bounds"
          |-> Inputs: Lithology, Sediment Depth, Slope
          |-> Artifact: Porosity Map (Drainage)
          |-> Artifact: Nutrient Map (Fertility)
-]
+```
 
