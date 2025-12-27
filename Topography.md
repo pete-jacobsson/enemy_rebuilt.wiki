@@ -495,115 +495,99 @@ Manages the active computational domain. It ingests a manually authored "Bounds"
 * `sink_mask` (Bool): For boundary conditions.
 * `healed_dem`: The watertight elevation map.
 
+[
++-----------------------------------------------------------------------+
+|                       SYSTEM ARCHITECTURE                             |
+|              "Bottom-Up" Geological Simulation Pipeline               |
++-----------------------------------------------------------------------+
 
+[ STATIC INPUTS ]
+   |
+   +-- Vectors: Canonical Rivers (GPKG)
+   +-- Vectors: Sea Polygon (GPKG)
+   +-- Vectors: Political Boundaries (GPKG)
+   +-- Config: Orogeny Axes (JSON/Py)
+   |
+   V
++-----------------------------------------------------------------------+
+| EPOCH 1: INITIALIZATION (500 MA)                                      |
++-----------------------------------------------------------------------+
+   |
+   +-- Process: ActiveSimulationMask
+   |     |-> Artifact: Active/Void Mask
+   |
+   +-- Process: PrimordialSeabed
+   |     |-> Artifact: Base Elevation (-50m)
+   |
+   +-- Process: RiverNetworkGenerator
+         |-> Artifact: Base Lithology Map (Burns "Soft Zones")
+   |
+   V
++-----------------------------------------------------------------------+
+| EPOCH 2: OROGENY (400 MA - 200 MA)                                    |
++-----------------------------------------------------------------------+
+   |
+   +-- Process: VectorOrogeny (OE3 - Ancient Roots)
+   |
+   +-- Process: VectorOrogeny (OE2 - Collision & Subsidence)
+   |
+   +-- Process: VectorOrogeny (OE1 - Great Walls & Metamorphism)
+   |     |-> Action: Updates Elevation & Lithology Hardness
+   |
+   +-- Process: ThermalEroder (Time Compression)
+         |-> Artifact: Pre-Ice Topography
+   |
+   V
++-----------------------------------------------------------------------+
+| EPOCH 3: GLACIATION (2.5 MA)                                          |
++-----------------------------------------------------------------------+
+   |
+   +-- Process: GlacialScour
+   |     |-> Action: Harvests Mass from North
+   |     |-> Artifact: Global Sediment Budget
+   |
+   +-- Process: EmergentLakeManager (Mechanism: Kettles)
+   |
+   V
++-----------------------------------------------------------------------+
+| EPOCH 4: CATASTROPHE (0.05 MA)                                        |
++-----------------------------------------------------------------------+
+   |
+   +-- Process: HydraulicBreachEvent (Altdorf Gap)
+   |
+   +-- Process: Inertia Crawlers
+         |-> Action: Carves Meandering Gorges
+         |-> Action: Dumps Wasteland Delta
+         |-> Artifact: Post-Breach Topography
+   |
+   V
++-----------------------------------------------------------------------+
+| EPOCH 5: RECENT HISTORY (0.01 MA / Holocene)                          |
++-----------------------------------------------------------------------+
+   |
+   +-- Process: IsostaticRebound
+   |     |-> Action: Tilts North Upwards
+   |
+   +-- Process: AeolianTransport
+   |     |-> Input: Global Sediment Budget
+   |     |-> Action: Deposits Loess in South & Kislev
+   |
+   +-- Process: EmergentLakeManager (Mechanism: Oxbows)
+         |-> Artifact: Final 500m DEM
+   |
+   V
++-----------------------------------------------------------------------+
+| POST-PROCESSING & UPSCALING                                           |
++-----------------------------------------------------------------------+
+   |
+   +-- Process: Bicubic Upscale (5x) -> 100m Resolution
+   |
+   +-- Process: Phase 4 Surface Noise (Texture/Skinning)
+   |     |-> Artifact: Final 100m DEM
+   |
+   +-- Process: SurfaceGeologyClassifier
+         |-> Inputs: Lithology, Sediment Depth, Slope
+         |-> Artifact: Porosity Map (Drainage)
+         |-> Artifact: Nutrient Map (Fertility)
+]
 
-
-graph TD
-    %% --- STYLING ---
-    classDef input fill:#e1f5fe,stroke:#01579b,stroke-width:2px;
-    classDef process fill:#fff9c4,stroke:#fbc02d,stroke-width:2px;
-    classDef artifact fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px;
-    classDef epoch fill:#f3e5f5,stroke:#7b1fa2,stroke-dasharray: 5 5;
-
-    %% --- INPUTS ---
-    subgraph Inputs [Static Inputs]
-        Vectors_Rivers(Canonical Rivers GPKG):::input
-        Vectors_Sea(Sea Polygon GPKG):::input
-        Vectors_Political(Boundaries GPKG):::input
-        Config_Orogeny(Orogeny Vector Axes):::input
-    end
-
-    %% --- EPOCH 1: INITIALIZATION ---
-    subgraph Epoch1 [Initialization & Masks]
-        direction TB
-        Process_Bounds(ActiveSimulationMask):::process
-        Process_Seabed(PrimordialSeabed):::process
-        Process_RiverGen(RiverNetworkGenerator):::process
-        
-        Map_Base(Base Elevation -50m):::artifact
-        Map_Lithology(Base Lithology Map):::artifact
-        Mask_Active(Active/Void Mask):::artifact
-    end
-
-    Vectors_Political --> Process_Bounds
-    Process_Bounds --> Mask_Active
-    
-    Process_Seabed --> Map_Base
-    
-    Vectors_Rivers --> Process_RiverGen
-    Process_RiverGen -- "Burns Soft Zones" --> Map_Lithology
-    Vectors_Sea -- "Sets Hardness=0.05" --> Map_Lithology
-
-    %% --- EPOCH 2: OROGENY ---
-    subgraph Epoch2 [Orogeny 400MA - 200MA]
-        direction TB
-        Process_OE3(VectorOrogeny: OE3):::process
-        Process_OE2(VectorOrogeny: OE2 & Subsidence):::process
-        Process_OE1(VectorOrogeny: OE1 & Metamorphism):::process
-        Process_Thermal(ThermalEroder):::process
-    end
-
-    Config_Orogeny --> Process_OE3
-    Map_Base --> Process_OE3
-    Process_OE3 --> Process_OE2
-    Process_OE2 --> Process_OE1
-    Process_OE1 -- "Updates Height & Hardness" --> Process_Thermal
-    Process_Thermal --> Map_PreIce(Pre-Ice Topography):::artifact
-
-    %% --- EPOCH 3: GLACIATION ---
-    subgraph Epoch3 [The Ice Age 2.5MA]
-        Process_Glacier(GlacialScour):::process
-        Process_Kettles(EmergentLakeManager: Kettles):::process
-        Budget_Sediment(Global Sediment Budget):::artifact
-    end
-
-    Map_PreIce --> Process_Glacier
-    Process_Glacier -- "Harvests Mass" --> Budget_Sediment
-    Process_Glacier --> Process_Kettles
-
-    %% --- EPOCH 4: CATASTROPHE ---
-    subgraph Epoch4 [The Altdorf Breach 0.05MA]
-        Process_Breach(HydraulicBreachEvent):::process
-        Process_Inertia(Inertia Crawlers):::process
-    end
-
-    Process_Kettles --> Process_Breach
-    Process_Breach --> Process_Inertia
-    Process_Inertia -- "Carves Gap / Dumps Delta" --> Map_PostBreach(Post-Breach Topography):::artifact
-
-    %% --- EPOCH 5: RECENT HISTORY ---
-    subgraph Epoch5 [Holocene 0.01MA]
-        Process_Rebound(IsostaticRebound):::process
-        Process_Aeolian(AeolianTransport):::process
-        Process_Lakes(EmergentLakeManager: Oxbows):::process
-    end
-
-    Map_PostBreach --> Process_Rebound
-    Budget_Sediment --> Process_Aeolian
-    Process_Rebound --> Process_Aeolian
-    Process_Aeolian --> Process_Lakes
-    Process_Lakes --> Map_Final_500m(Final 500m DEM):::artifact
-
-    %% --- POST PROCESSING ---
-    subgraph Post [Resolution & Classifcation]
-        Process_Upscale(Bicubic Upscale 5x):::process
-        Process_Noise(Phase 4 Surface Noise):::process
-        Process_Classify(SurfaceGeologyClassifier):::process
-        
-        Output_100m(Final 100m DEM):::artifact
-        Output_Soil(Soil/Nutrient Map):::artifact
-    end
-
-    Map_Final_500m --> Process_Upscale
-    Process_Upscale --> Process_Noise
-    Process_Noise --> Output_100m
-    
-    Map_Lithology --> Process_Classify
-    Process_Aeolian -- "Sediment Depth" --> Process_Classify
-    Process_Classify --> Output_Soil
-
-    %% --- CONNECTIONS ---
-    Mask_Active -- "Constrains All" --> Epoch2
-    Mask_Active -- "Constrains All" --> Epoch3
-    Mask_Active -- "Constrains All" --> Epoch4
-    Mask_Active -- "Constrains All" --> Epoch5
