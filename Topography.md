@@ -505,6 +505,7 @@ Manages the active computational domain. It ingests a manually authored "Bounds"
    |
    +-- Vectors: Canonical Rivers
    +-- Vectors: Sea Polygon
+   +-- Vectors: Canonical Lakes
    +-- Vectors: Political Boundaries
    +-- Config: Orogeny Axes
    |
@@ -520,7 +521,14 @@ Manages the active computational domain. It ingests a manually authored "Bounds"
    |     |-> Artifact: Base Elevation (-50m)
    |
    +-- Process: RiverNetworkGenerator
-         |-> Artifact: Base Lithology Map (Burns "Soft Zones")
+   |     |-> Artifact: Base Lithology Map (Burns "Soft Zones")
+   |
+   +-- Process: LithologyManager (Material Setup)
+   |     |-> Input: Vectors_Sea
+   |     |-> Action: Sets Sea Zone Hardness = 0.05 ("Sugar")
+   |     |-> Input: Vectors_Rivers
+   |     |-> Action: Burns "Soft Zones" (Faults)
+   |     |-> Artifact: Base Lithology Map
    |
    V
 +-----------------------------------------------------------------------+
@@ -528,14 +536,34 @@ Manages the active computational domain. It ingests a manually authored "Bounds"
 +-----------------------------------------------------------------------+
    |
    +-- Process: VectorOrogeny (OE3 - Ancient Roots)
+   |     |-> Context: 400 MA (Oldest Features)
    |
-   +-- Process: VectorOrogeny (OE2 - Collision & Subsidence)
+   +-- Process: ThermalEroder (Cycle 1)
+   |     |-> Action: Aggressive weathering of OE3
    |
-   +-- Process: VectorOrogeny (OE1 - Great Walls & Metamorphism)
-   |     |-> Action: Updates Elevation & Lithology Hardness
+   +-- Process: VectorOrogeny (OE2 - Collision)
    |
-   +-- Process: ThermalEroder (Time Compression)
-         |-> Artifact: Pre-Ice Topography
+   +-- Process: TectonicSubsidence (Talabec Graben)
+   |     |-> Action: Sinks the trench between OE2 plates
+   |
+   +-- Process: ThermalEroder (Cycle 2)
+   |     |-> Action: Weathering of OE2 (Moderate)
+   |     |-> Action: Further decay of OE3 (Heavy)
+   |
+   +-- Process: VectorOrogeny (OE1 - Great Walls)
+   |     |-> Context: 200 MA (Youngest Features)
+   |     |-> Action: Metamorphic Halo (Hardening)
+   |
+   +-- Process: ThermalEroder (Cycle 3)
+   |     |-> Action: Initial smoothing of OE1 (Light)
+   |     |-> Constraint: Sea Polygon = Infinite Sink
+   |
+   +-- Process: TectonicSubsidence (Canonical Lakes)
+         |-> Input: Vectors_Canonical_Lakes
+         |-> Action: Enforces deep "Bowls" at lake coordinates
+         |-> Rationale: Ensures lakes exist even if uplift occurred there
+   |
+   +-- FInal Artifact: pre-glaciation DEM.
    |
    V
 +-----------------------------------------------------------------------+
@@ -556,6 +584,7 @@ Manages the active computational domain. It ingests a manually authored "Bounds"
    +-- Process: HydraulicBreachEvent (Altdorf Gap)
    |
    +-- Process: Inertia Crawlers
+         |-> Constraint: Sea Polygon
          |-> Action: Carves Meandering Gorges
          |-> Action: Dumps Wasteland Delta
          |-> Artifact: Post-Breach Topography
