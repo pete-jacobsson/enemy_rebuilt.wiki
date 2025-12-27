@@ -503,10 +503,10 @@ Manages the active computational domain. It ingests a manually authored "Bounds"
 
 [ STATIC INPUTS ]
    |
-   +-- Vectors: Canonical Rivers (GPKG)
-   +-- Vectors: Sea Polygon (GPKG)
-   +-- Vectors: Political Boundaries (GPKG)
-   +-- Config: Orogeny Axes (JSON/Py)
+   +-- Vectors: Canonical Rivers
+   +-- Vectors: Sea Polygon
+   +-- Vectors: Political Boundaries
+   +-- Config: Orogeny Axes
    |
    V
 +-----------------------------------------------------------------------+
