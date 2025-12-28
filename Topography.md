@@ -547,20 +547,32 @@ Manages the active computational domain. It ingests a manually authored "Bounds"
 +-----------------------------------------------------------------------+
    |
    +-- Process: ActiveSimulationMask
-   |     |-> Artifact: Active/Void Mask
+   |      |-> Artifact: Active/Void Mask
    |
    +-- Process: PrimordialSeabed
-   |     |-> Artifact: Base Elevation (-50m)
+   |      |-> Artifact: Base Elevation (-50m)
    |
-   +-- Process: RiverNetworkGenerator
-   |     |-> Artifact: Base Lithology Map (Burns "Soft Zones")
+   +-- Process: OrogenySpineGenerator (NEW)
+   |      |-> Input: Raw Tectonic Axes (oe1, oe2, oe3)
+   |      |-> Action: Generates Fractal Spines & Orthogonal Spurs
+   |      |-> Rationale: Defines the "Invisible Walls" of future mountains
+   |      |-> Artifact: Vector Skeleton (Future Ridge Network)
+   |
+   +-- Process: RiverNetworkGenerator (Antecedent / Ghost Terrain)
+   |      |-> Input: Vector Skeleton (from above)
+   |      |-> Action: Builds "Ghost Potential" Field (Ridges = High Cost)
+   |      |-> Action: Simulates Droplet Flow (Gradient Descent)
+   |      |-> Rationale: Rivers find valleys *before* uplift occurs
+   |      |-> Artifact: Fracture Mask (River Paths)
    |
    +-- Process: LithologyManager (Material Setup)
-   |     |-> Input: Vectors_Sea
-   |     |-> Action: Sets Sea Zone Hardness = 0.05 ("Sugar")
-   |     |-> Input: Vectors_Rivers
-   |     |-> Action: Burns "Soft Zones" (Faults)
-   |     |-> Artifact: Base Lithology Map
+   |      |-> Input: Vectors_Sea
+   |      |-> Action: Sets Sea Zone Hardness = 0.05 ("Sugar")
+   |      |-> Input: Fracture Mask (Rivers)
+   |      |-> Action: Sets River Zone Hardness = 0.1 (Soft Faults)
+   |      |-> Input: Vector Skeleton (Ridges)
+   |      |-> Action: Sets Ridge Zone Hardness = 0.9 (Hard Roots)
+   |      |-> Artifact: Global Lithology Map (Ready for Erosion)
    |
    V
 +-----------------------------------------------------------------------+
